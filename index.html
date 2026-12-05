@@ -212,12 +212,12 @@ try{
   menuDesc.textContent='WebGL не підтримується на цьому пристрої.';flyBtn.classList.add('hide');return;
 }
 
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputEncoding=THREE.sRGBEncoding;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.15;
-if(renderer.physicallyCorrectLights!==undefined)renderer.physicallyCorrectLights=true;
+
 var aniso=renderer.capabilities.getMaxAnisotropy();
 
 function tex(w,h,fn,rx,ry){
@@ -256,7 +256,7 @@ scene.fog=new THREE.FogExp2(0xc7d6d8,.0016);
 var cam=new THREE.PerspectiveCamera(68,1,.15,1200);
 var hemi=new THREE.HemisphereLight(0xdceeff,0x3d4a2c,1.6);scene.add(hemi);
 var sun=new THREE.DirectionalLight(0xfff0d2,3.4);
-sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
 var sc=sun.shadow.camera;sc.left=-95;sc.right=95;sc.top=95;sc.bottom=-95;sc.near=2;sc.far=240;sun.shadow.bias=-.0004;
 var rimLight=new THREE.DirectionalLight(0x88b8ff,0.9);
 rimLight.position.set(-70,45,-80);
@@ -275,13 +275,13 @@ window.addEventListener('resize',resize);resize();
 /* ДЕТАЛІЗОВАНИЙ ҐРУНТ, РІЧКА, ДОРОГИ ТА МОСТИ */
 var grassTex=tex(512,512,function(x,w,h){
   x.fillStyle='#467035';x.fillRect(0,0,w,h);
-  for(var i=0;i<7500;i++){
+  for(var i=0;i<1400;i++){
     x.fillStyle=['#588642','#39602a','#68793b','#756440','#4f7a3b'][i%5];
     x.globalAlpha=.52;
     x.fillRect(Math.random()*w,Math.random()*h,rnd(1.5,4.5),rnd(1.5,4.5));
   }
   x.globalAlpha=.14;
-  for(var j=0;j<180;j++){
+  for(var j=0;j<45;j++){
     x.strokeStyle=j%2?'#2c4921':'#698d48';
     x.lineWidth=1.5;
     x.beginPath();
@@ -299,7 +299,7 @@ ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 /* Річка з хвилястою текстурою та береговою смугою */
 var waterTex=tex(256,256,function(x,w,h){
   x.fillStyle='#1f5a78';x.fillRect(0,0,w,h);
-  for(var i=0;i<420;i++){
+  for(var i=0;i<90;i++){
     x.strokeStyle=i%2?'rgba(150,215,245,.22)':'rgba(15,45,62,.28)';
     x.lineWidth=rnd(1,3);
     x.beginPath();
@@ -323,7 +323,7 @@ var bankM=M(0x8c7b56,.95,.02);
 
 var roadT=tex(256,150,function(x,w,h){
   x.fillStyle='#33363b';x.fillRect(0,0,w,h);
-  for(var i=0;i<2200;i++){x.fillStyle=Math.random()<.5?'#45484e':'#25272b';x.fillRect(Math.random()*w,Math.random()*h,2,2)}
+  for(var i=0;i<400;i++){x.fillStyle=Math.random()<.5?'#45484e':'#25272b';x.fillRect(Math.random()*w,Math.random()*h,2,2)}
   x.fillStyle='#dfd7ab';x.fillRect(0,5,w,4);x.fillRect(0,h-9,w,4);
   for(var dx=15;dx<w;dx+=55)x.fillRect(dx,h/2-2,28,4);
 },85,1);
@@ -370,16 +370,16 @@ var winT=tex(128,128,function(x,w,h){
 });
 var tints=[0xffffff,0xf2dcc0,0xcad6e0,0xe2c7be,0xd5e0c5];
 var buildings=[];
+var bldMats=tints.map(function(col){
+  return new THREE.MeshStandardMaterial({map:winT,color:col,roughness:.84,metalness:.08});
+});
 [-27.5,-62.5,-97.5,-132.5,-167.5,-202.5].forEach(function(z){
-  for(var x=-420;x<=420;x+=rnd(12,18)){
+  for(var x=-420;x<=420;x+=rnd(14,22)){
     if(Math.abs(x)<18)continue;
     var w=rnd(5.5,9.0),h=rnd(6,19),d=rnd(5.5,7.5);
-    var t=winT.clone();t.needsUpdate=true;
-    t.repeat.set(Math.max(1,Math.round(w/3.6)),Math.max(1,Math.round(h/3.4)));
     var g=new THREE.Group();
-    box(g,w,h,d,new THREE.MeshStandardMaterial({map:t,color:tints[Math.floor(Math.random()*tints.length)],roughness:.84,metalness:.08}),0,h/2,0);
+    box(g,w,h,d,bldMats[Math.floor(Math.random()*bldMats.length)],0,h/2,0);
     box(g,w+.45,.45,d+.45,0x42454a,0,h+.22,0);
-    /* Надбудова на даху для реалістичності */
     if(h>10){
       box(g,w*.32,1.2,d*.32,0x585c63,-w*.18,h+.95,0);
     }
@@ -388,29 +388,58 @@ var buildings=[];
   }
 });
 
-/* ДЕРЕВА, ПАГОРБИ ТА ХМАРИ НА ВЕЛИКІЙ КАРТІ */
-var trunkG=new THREE.CylinderGeometry(.2,.3,1.9,7),leafG=new THREE.ConeGeometry(1.4,3.8,9);
-var trunkM=M(0x543822,.92),leafM=[M(0x2a5928,.88),M(0x376b32,.88),M(0x457535,.88)];
-function tree(x,z,s){
-  if(Math.abs(x)<15)return;
-  var g=new THREE.Group(),t=new THREE.Mesh(trunkG,trunkM);t.position.y=.95;t.castShadow=true;
-  var l=new THREE.Mesh(leafG,leafM[Math.floor(Math.random()*leafM.length)]);l.position.y=3.3;l.castShadow=true;
-  g.add(t,l);g.scale.setScalar(s);g.position.set(x,0,z);scene.add(g);
+/* ДЕРЕВА, ПАГОРБИ ТА ХМАРИ ЧЕРЕЗ INSTANCEDMESH (ВСІ НА МІСЦІ, МІНІМУМ НАВАНТАЖЕННЯ) */
+var treePos=[];
+for(var ti=0;ti<420;ti++){
+  var tx=rnd(-480,480),tz=ti<250?rnd(6,180):rnd(-460,-265);
+  if(Math.abs(tx)<16)continue;
+  treePos.push([tx,tz,rnd(.85,1.75)]);
 }
-for(var i=0;i<360;i++)tree(rnd(-470,470),rnd(6,180),rnd(.85,1.65));
-for(i=0;i<240;i++)tree(rnd(-470,470),rnd(-450,-265),rnd(.85,1.65));
+var trunkInst=new THREE.InstancedMesh(new THREE.CylinderGeometry(.2,.3,1.9,6),M(0x543822,.92),treePos.length);
+var leafInst=new THREE.InstancedMesh(new THREE.ConeGeometry(1.4,3.8,7),M(0x34662f,.88),treePos.length);
+var dummy=new THREE.Object3D(),cTmp=new THREE.Color();
+var leafCols=[0x2a5928,0x376b32,0x457535];
+for(var k=0;k<treePos.length;k++){
+  var tp=treePos[k];
+  dummy.position.set(tp[0],.95*tp[2],tp[1]);
+  dummy.rotation.set(0,rnd(0,6.28),0);
+  dummy.scale.setScalar(tp[2]);
+  dummy.updateMatrix();
+  trunkInst.setMatrixAt(k,dummy.matrix);
 
-for(i=0;i<32;i++){
-  var an=i/32*Math.PI*2,hh=rnd(60,145);
-  var hl=new THREE.Mesh(new THREE.ConeGeometry(rnd(70,130),hh,9),new THREE.MeshStandardMaterial({color:0x4e6e52,roughness:.98}));
-  hl.position.set(Math.cos(an)*640,hh/2-6,Math.sin(an)*640-100);scene.add(hl);
+  dummy.position.set(tp[0],3.3*tp[2],tp[1]);
+  dummy.updateMatrix();
+  leafInst.setMatrixAt(k,dummy.matrix);
+  cTmp.setHex(leafCols[k%3]);
+  leafInst.setColorAt(k,cTmp);
 }
-var cloudM=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.74,fog:false});
-for(i=0;i<28;i++){
-  var cl=new THREE.Mesh(new THREE.SphereGeometry(1,12,10),cloudM);
-  cl.scale.set(rnd(34,72),rnd(6,12),rnd(20,38));
-  cl.position.set(rnd(-520,520),rnd(95,155),rnd(-520,260));scene.add(cl);
+trunkInst.instanceMatrix.needsUpdate=true;
+leafInst.instanceMatrix.needsUpdate=true;
+if(leafInst.instanceColor)leafInst.instanceColor.needsUpdate=true;
+scene.add(trunkInst,leafInst);
+
+var hillInst=new THREE.InstancedMesh(new THREE.ConeGeometry(95,100,8),new THREE.MeshStandardMaterial({color:0x4e6e52,roughness:.98}),32);
+for(var hi=0;hi<32;hi++){
+  var an=hi/32*Math.PI*2,hh=rnd(.65,1.45),hr=rnd(.8,1.35);
+  dummy.position.set(Math.cos(an)*640,50*hh-6,Math.sin(an)*640-100);
+  dummy.rotation.set(0,hi*.5,0);
+  dummy.scale.set(hr,hh,hr);
+  dummy.updateMatrix();
+  hillInst.setMatrixAt(hi,dummy.matrix);
 }
+hillInst.instanceMatrix.needsUpdate=true;
+scene.add(hillInst);
+
+var cloudInst=new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.74,fog:false}),28);
+for(var ci0=0;ci0<28;ci0++){
+  dummy.position.set(rnd(-520,520),rnd(95,155),rnd(-520,260));
+  dummy.rotation.set(0,0,0);
+  dummy.scale.set(rnd(34,72),rnd(6,12),rnd(20,38));
+  dummy.updateMatrix();
+  cloudInst.setMatrixAt(ci0,dummy.matrix);
+}
+cloudInst.instanceMatrix.needsUpdate=true;
+scene.add(cloudInst);
 
 /* КАМУФЛЯЖ І МОДЕЛІ ВОРОГІВ (ТАНКИ З ГУСЕНИЦЯМИ, ПІХОТА, СНАЙПЕРИ НА ДАХАХ) */
 var camoT=tex(128,128,function(x,w,h){
@@ -575,6 +604,7 @@ var craterG=new THREE.CircleGeometry(2.2,16),craterM=new THREE.MeshBasicMaterial
 var flash=new THREE.PointLight(0xff9a3c,0,120);scene.add(flash);
 
 function P(kind,pos,v,t,geo,mat){
+  if(parts.length>130){var oldP=parts.shift();scene.remove(oldP.m);}
   var m=new THREE.Mesh(geo,mat);m.position.copy(pos);scene.add(m);
   parts.push({k:kind,m:m,v:v,t:t,t0:t});
 }
@@ -945,7 +975,7 @@ function step(dt,t){
     }
 
     var dx=drone.position.x-p.x,dy=drone.position.y-(e.yBase+1.5),dz=drone.position.z-p.z;
-    var dist=Math.sqrt(dx*dx+dy*dy+dz*dz);
+    var dist2=dx*dx+dy*dy+dz*dz;if(dist2>10000)continue;var dist=Math.sqrt(dist2);
 
     if(e.m.userData.turret && dist<95){
       e.m.userData.turret.rotation.y=Math.atan2(-dz,dx)-(e.dir<0?Math.PI:0);
@@ -1088,7 +1118,7 @@ function step(dt,t){
 
     es.m.position.addScaledVector(es.v,dt);
 
-    if(state==='play' && es.m.position.distanceTo(drone.position)<2.0){
+    if(state==='play' && es.m.position.distanceToSquared(drone.position)<4.0){
       takeDamage(es.dmg);
       boom(es.m.position,false);
       es.t=0;
